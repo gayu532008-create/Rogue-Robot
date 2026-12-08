@@ -150,6 +150,9 @@
     }
 
     loadLevel(levelNum, isRetry) {
+      if (document.activeElement && typeof document.activeElement.blur === "function") {
+        document.activeElement.blur();
+      }
       this.sound.init();
       this.currentLevelNum = levelNum;
       if (isRetry) {
