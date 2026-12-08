@@ -7,7 +7,7 @@
   const SoundEngine = window.RR.Audio;
   const Player = window.RR.Player;
   const { ProjectileManager } = window.RR.Projectiles;
-  const { PatrolBot, checkProjectileHits } = window.RR.Enemies;
+  const { PatrolBot, AutomatedTurret, checkProjectileHits } = window.RR.Enemies;
   const { spritesOverlap } = window.RR.Collision;
 
   class RogueRobotGame {
@@ -29,6 +29,7 @@
           { x: 480, y: 180 },
           { x: 480, y: 420 },
         ]),
+        new AutomatedTurret(720, 200),
       ];
       this.walls = [];
 
@@ -96,9 +97,13 @@
             }
           }
         }
-        checkProjectileHits(this.projectiles, this.enemies, () => {
-          this.sound.explosion();
-        });
+        checkProjectileHits(
+          this.projectiles,
+          this.enemies,
+          this.player,
+          () => this.sound.explosion(),
+          () => this.sound.hit()
+        );
       }
     }
 

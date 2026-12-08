@@ -150,22 +150,134 @@ window.RR.Enemies = (() => {
     }
   }
 
+  class AutomatedTurret {
+    constructor(x, y, options = {}) {
+      this.type = "turret";
+      this.x = x;
+      this.y = y;
+      this.width = 30;
+      this.height = 30;
+      this.angle = options.startAngle ?? 0;
+      this.sweepSpeed = options.sweepSpeed ?? 1.1;
+      this.range = options.range ?? 285;
+      this.fireInterval = options.fireInterval ?? 1.35;
+      this.cooldown = options.initialDelay ?? 0.6;
+      this.projSpeed = options.projSpeed ?? 290;
+      this.damage = options.damage ?? 18;
+      this.hp = options.hp ?? 75;
+      this.maxHp = this.hp;
+      this.contactDamage = 12;
+      this.scoreValue = 160;
+
+      this.lockedOn = false;
+      this.hitFlash = 0;
+      this.muzzleFlash = 0;
+      this.alive = true;
+    }
+
+    takeDamage(amount) {
+      this.hp -= amount;
+      this.hitFlash = 0.12;
+      if (this.hp <= 0) {
+        this.alive = false;
+        return true;
+      }
+      return false;
+    }
+
+    update(dt, player, obstacles, projectiles, sound) {
+      if (!this.alive) return;
+      if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt);
+      if (this.muzzleFlash > 0) this.muzzleFlash = Math.max(0, this.muzzleFlash - dt);
+
+      const d = dist(this.x, this.y, player.x, player.y);
+      const seesPlayer = d <= this.range && hasLineOfSight(this.x, this.y, player.x, player.y, obstacles);
+
+      if (seesPlayer) {
+        this.lockedOn = true;
+        const targetAngle = Math.atan2(player.y - this.y, player.x - this.x);
+        this.angle = lerpAngle(this.angle, targetAngle, 5.2 * dt);
+
+        this.cooldown -= dt;
+        if (this.cooldown <= 0) {
+          this.cooldown = this.fireInterval;
+          this.muzzleFlash = 0.1;
+          const mx = this.x + Math.cos(this.angle) * 18;
+          const my = this.y + Math.sin(this.angle) * 18;
+          projectiles.spawn(mx, my, this.angle, this.projSpeed, {
+            owner: "turret",
+            damage: this.damage,
+            color: COLORS.RED,
+            size: 9,
+          });
+          if (sound) sound.turretFire();
+        }
+      } else {
+        this.lockedOn = false;
+        this.angle += this.sweepSpeed * dt;
+        this.cooldown = Math.min(this.cooldown, 0.4);
+      }
+    }
+
+    render(ctx, atlas) {
+      if (!this.alive) return;
+
+      ctx.save();
+      ctx.translate(this.x, this.y);
+
+      // Subtle range / lock ring
+      ctx.beginPath();
+      ctx.arc(0, 0, this.range, 0, Math.PI * 2);
+      ctx.strokeStyle = this.lockedOn ? "rgba(255, 42, 95, 0.16)" : "rgba(180, 76, 255, 0.08)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      if (this.hitFlash > 0) ctx.filter = "brightness(2.2)";
+      ctx.drawImage(atlas.turretBase, -atlas.turretBase.width * 0.5, -atlas.turretBase.height * 0.5);
+
+      ctx.rotate(this.angle);
+      ctx.drawImage(atlas.turretBarrel, -atlas.turretBarrel.width * 0.5, -atlas.turretBarrel.height * 0.5);
+
+      if (this.muzzleFlash > 0) {
+        ctx.fillStyle = COLORS.RED;
+        ctx.fillRect(14, -4, 7, 8);
+      }
+      ctx.restore();
+
+      if (this.hp < this.maxHp) {
+        const bw = 28;
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(this.x - bw * 0.5, this.y + 20, bw, 4);
+        ctx.fillStyle = COLORS.RED;
+        ctx.fillRect(this.x - bw * 0.5, this.y + 20, bw * (this.hp / this.maxHp), 4);
+      }
+    }
+  }
+
   return {
     PatrolBot,
-    checkProjectileHits(projectiles, enemies, onEnemyKilled) {
+    AutomatedTurret,
+    checkProjectileHits(projectiles, enemies, player, onEnemyKilled, onPlayerHit) {
       for (let i = projectiles.list.length - 1; i >= 0; i--) {
         const p = projectiles.list[i];
-        if (p.owner !== "player") continue;
         const pBox = getSpriteBox(p);
-        for (let j = 0; j < enemies.length; j++) {
-          const e = enemies[j];
-          if (!e.alive) continue;
-          if (rectsOverlap(pBox, getSpriteBox(e))) {
-            p.alive = false;
-            projectiles.list.splice(i, 1);
-            const killed = e.takeDamage(p.damage);
-            if (killed && onEnemyKilled) onEnemyKilled(e);
-            break;
+        if (p.owner === "player") {
+          for (let j = 0; j < enemies.length; j++) {
+            const e = enemies[j];
+            if (!e.alive) continue;
+            if (rectsOverlap(pBox, getSpriteBox(e))) {
+              p.alive = false;
+              projectiles.list.splice(i, 1);
+              const killed = e.takeDamage(p.damage);
+              if (killed && onEnemyKilled) onEnemyKilled(e);
+              break;
+            }
+          }
+        } else if (player && rectsOverlap(pBox, getSpriteBox(player))) {
+          p.alive = false;
+          projectiles.list.splice(i, 1);
+          if (player.takeDamage(p.damage) && onPlayerHit) {
+            onPlayerHit(p.damage);
           }
         }
       }
