@@ -93,7 +93,7 @@ window.RR.Levels = (() => {
       number: 1,
       title: "LEVEL 1: STARTER SURVIVAL",
       subtitle: "Guided Facility Wing",
-      timeLimit: 105,
+      timeLimit: 100,
       spawn: { x: 95, y: 300 },
       playerConfig: {
         maxHp: 100,
@@ -255,7 +255,7 @@ window.RR.Levels = (() => {
       number: 2,
       title: "LEVEL 2: CORE VAULT LOCKDOWN",
       subtitle: "Strict Resource Cap // Limited Ammo",
-      timeLimit: 115,
+      timeLimit: 120,
       spawn: { x: 80, y: 300 },
       playerConfig: {
         maxHp: 100,
@@ -263,10 +263,10 @@ window.RR.Levels = (() => {
         maxEnergy: 80, // Strict cap
         startEnergy: 80,
         maxAmmo: 18, // Strict limited ammo cap
-        startAmmo: 14,
+        startAmmo: 15,
         strictCap: true,
       },
-      energyDrainPerSec: 1.2,
+      energyDrainPerSec: 1.0,
       walls,
       switches,
       doors,

@@ -45,7 +45,9 @@
       this.score = 0;
       this.levelStartScore = 0;
       this.kills = 0;
+      this.levelStartKills = 0;
       this.switchesTripped = 0;
+      this.levelStartSwitches = 0;
       this.timeSurvived = 0;
       this.timeLeft = 90;
       this.levelData = null;
@@ -157,8 +159,12 @@
       this.currentLevelNum = levelNum;
       if (isRetry) {
         this.score = levelNum === 1 ? 0 : this.levelStartScore;
+        this.kills = levelNum === 1 ? 0 : this.levelStartKills;
+        this.switchesTripped = levelNum === 1 ? 0 : this.levelStartSwitches;
       } else {
         this.levelStartScore = this.score;
+        this.levelStartKills = this.kills;
+        this.levelStartSwitches = this.switchesTripped;
       }
 
       this.levelData = buildLevel(levelNum);
