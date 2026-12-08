@@ -82,12 +82,16 @@ window.RR.Player = (() => {
       // Separate axis movement for smooth wall sliding
       this.x += this.vx * dt;
       for (let i = 0; i < solidRects.length; i++) {
-        resolveSpriteRect(this, solidRects[i]);
+        if (resolveSpriteRect(this, solidRects[i])) {
+          this.vx = 0;
+        }
       }
 
       this.y += this.vy * dt;
       for (let i = 0; i < solidRects.length; i++) {
-        resolveSpriteRect(this, solidRects[i]);
+        if (resolveSpriteRect(this, solidRects[i])) {
+          this.vy = 0;
+        }
       }
 
       // Clamp inside outer containment walls

@@ -4,7 +4,7 @@ window.RR.Projectiles = (() => {
   "use strict";
 
   const { CANVAS_WIDTH, CANVAS_HEIGHT, WALL_THICKNESS, COLORS } = window.RR.CONSTANTS;
-  const { getSpriteBox, rectsOverlap } = window.RR.Collision;
+  const { getSpriteBox, rectsOverlap, segmentIntersectsRect } = window.RR.Collision;
 
   class Projectile {
     constructor(x, y, vx, vy, options = {}) {
@@ -23,6 +23,8 @@ window.RR.Projectiles = (() => {
     }
 
     update(dt) {
+      this.prevX = this.x;
+      this.prevY = this.y;
       this.x += this.vx * dt;
       this.y += this.vy * dt;
       this.life -= dt;
@@ -84,7 +86,11 @@ window.RR.Projectiles = (() => {
 
         const box = getSpriteBox(proj);
         for (let w = 0; w < solidRects.length; w++) {
-          if (rectsOverlap(box, solidRects[w])) {
+          const rect = solidRects[w];
+          if (
+            rectsOverlap(box, rect) ||
+            segmentIntersectsRect(proj.prevX, proj.prevY, proj.x, proj.y, rect)
+          ) {
             proj.alive = false;
             if (onWallHit) onWallHit(proj.x, proj.y, proj.color);
             break;
