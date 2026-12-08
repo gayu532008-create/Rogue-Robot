@@ -7,6 +7,8 @@
   const SoundEngine = window.RR.Audio;
   const Player = window.RR.Player;
   const { ProjectileManager } = window.RR.Projectiles;
+  const { PatrolBot, checkProjectileHits } = window.RR.Enemies;
+  const { spritesOverlap } = window.RR.Collision;
 
   class RogueRobotGame {
     constructor() {
@@ -22,6 +24,12 @@
 
       this.player = new Player(120, CANVAS_HEIGHT * 0.5);
       this.projectiles = new ProjectileManager();
+      this.enemies = [
+        new PatrolBot([
+          { x: 480, y: 180 },
+          { x: 480, y: 420 },
+        ]),
+      ];
       this.walls = [];
 
       this.bindInput();
@@ -79,6 +87,18 @@
           });
         }
         this.projectiles.update(dt, this.walls);
+        for (let i = 0; i < this.enemies.length; i++) {
+          const enemy = this.enemies[i];
+          enemy.update(dt, this.player, this.walls, this.projectiles, this.sound);
+          if (enemy.alive && spritesOverlap(this.player, enemy)) {
+            if (this.player.takeDamage(enemy.contactDamage)) {
+              this.sound.hit();
+            }
+          }
+        }
+        checkProjectileHits(this.projectiles, this.enemies, () => {
+          this.sound.explosion();
+        });
       }
     }
 
@@ -102,6 +122,9 @@
         ctx.stroke();
       }
 
+      for (let i = 0; i < this.enemies.length; i++) {
+        this.enemies[i].render(ctx, this.atlas);
+      }
       this.projectiles.render(ctx);
       this.player.render(ctx, this.atlas);
     }
