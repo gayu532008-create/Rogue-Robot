@@ -4,6 +4,7 @@
   const { CANVAS_WIDTH, CANVAS_HEIGHT, MAX_DT, COLORS } = window.RR.CONSTANTS;
   const STATES = window.RR.STATES;
   const Sprites = window.RR.Sprites;
+  const SoundEngine = window.RR.Audio;
   const Player = window.RR.Player;
   const { ProjectileManager } = window.RR.Projectiles;
 
@@ -13,6 +14,7 @@
       this.ctx = this.canvas.getContext("2d");
       this.ctx.imageSmoothingEnabled = false;
 
+      this.sound = new SoundEngine();
       this.atlas = Sprites.createAtlas();
       this.state = STATES.PLAYING;
       this.elapsedTime = 0;
@@ -29,11 +31,21 @@
 
     bindInput() {
       window.addEventListener("keydown", (e) => {
+        this.sound.init();
         if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
           e.preventDefault();
         }
         this.keys.add(e.code);
       });
+
+      const soundBtn = document.getElementById("btn-sound");
+      if (soundBtn) {
+        soundBtn.addEventListener("click", () => {
+          this.sound.init();
+          const muted = this.sound.toggleMute();
+          soundBtn.textContent = muted ? "🔇" : "🔊";
+        });
+      }
 
       window.addEventListener("keyup", (e) => {
         this.keys.delete(e.code);
@@ -57,6 +69,7 @@
         this.player.update(dt, this.keys, this.walls);
         if (this.keys.has("Space") && this.player.canShoot()) {
           this.player.consumeShot();
+          this.sound.playerShoot();
           const muzzleX = this.player.x + Math.cos(this.player.angle) * 18;
           const muzzleY = this.player.y + Math.sin(this.player.angle) * 18;
           this.projectiles.spawn(muzzleX, muzzleY, this.player.angle, 480, {
