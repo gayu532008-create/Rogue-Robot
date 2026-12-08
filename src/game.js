@@ -128,6 +128,23 @@
         if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
           e.preventDefault();
         }
+        if (e.repeat) return;
+
+        if (e.code === "KeyP" || e.code === "Escape") {
+          this.togglePause();
+          return;
+        }
+
+        if (e.code === "KeyR") {
+          const st = this.stateManager.currentState;
+          if (st === STATES.WIN) {
+            this.startCampaign();
+          } else if (st !== STATES.MENU) {
+            this.loadLevel(this.currentLevelNum, true);
+          }
+          return;
+        }
+
         if (!this.keys.has(e.code)) {
           this.justPressed.add(e.code);
         }
