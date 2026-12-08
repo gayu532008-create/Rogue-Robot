@@ -244,6 +244,13 @@ window.RR.Enemies = (() => {
       }
       ctx.restore();
 
+      if (this.lockedOn) {
+        ctx.fillStyle = COLORS.RED;
+        ctx.font = "bold 9px Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("LOCK", this.x, this.y - 20);
+      }
+
       if (this.hp < this.maxHp) {
         const bw = 28;
         ctx.fillStyle = "#0f172a";

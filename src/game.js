@@ -11,6 +11,7 @@
   const { buildLevel } = window.RR.Levels;
   const HUD = window.RR.HUD;
   const StateManager = window.RR.StateManager;
+  const { Pickup } = window.RR.Interactables;
   const { spritesOverlap } = window.RR.Collision;
 
   class RogueRobotGame {
@@ -37,6 +38,7 @@
       this.floatingTexts = [];
       this.shakeTimer = 0;
       this.shakeIntensity = 0;
+      this.hitstopTimer = 0;
 
       this.currentLevelNum = 1;
       this.score = 0;
@@ -288,6 +290,13 @@
         return;
       }
 
+      if (this.hitstopTimer > 0) {
+        this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
+        this.updateVFX(dt);
+        this.justPressed.clear();
+        return;
+      }
+
       this.timeSurvived += dt;
       this.timeLeft = Math.max(0, this.timeLeft - dt);
 
@@ -378,12 +387,21 @@
         (killedEnemy) => {
           this.sound.explosion();
           this.triggerShake(4.5, 0.14);
+          this.hitstopTimer = 0.03;
           this.spawnParticles(killedEnemy.x, killedEnemy.y, COLORS.AMBER, 18, 170);
           this.spawnParticles(killedEnemy.x, killedEnemy.y, COLORS.RED, 10, 110);
           const pts = killedEnemy.scoreValue ?? 100;
           this.kills += 1;
           this.score += pts;
           this.spawnFloatingText(killedEnemy.x, killedEnemy.y - 14, `+${pts}`, COLORS.GREEN);
+
+          if (killedEnemy.type === "turret" || killedEnemy.type === "hunter") {
+            const dropType = killedEnemy.type === "hunter" ? "ammo" : "energy";
+            const dropAmount = dropType === "ammo" ? 3 : 16;
+            this.levelData.pickups.push(
+              new Pickup(dropType, killedEnemy.x, killedEnemy.y, dropAmount, { respawnDelay: 0 })
+            );
+          }
         },
         (dmg) => {
           this.sound.hit();
