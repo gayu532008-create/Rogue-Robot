@@ -24,6 +24,11 @@
       this.hud = new HUD();
       this.projectiles = new ProjectileManager();
 
+      this.floorCanvas = document.createElement("canvas");
+      this.floorCanvas.width = CANVAS_WIDTH;
+      this.floorCanvas.height = CANVAS_HEIGHT;
+      this.buildFloorBuffer();
+
       this.keys = new Set();
       this.justPressed = new Set();
       this.elapsedTime = 0;
@@ -66,6 +71,50 @@
 
       this.lastTimestamp = performance.now();
       requestAnimationFrame((ts) => this.loop(ts));
+    }
+
+    buildFloorBuffer() {
+      const fctx = this.floorCanvas.getContext("2d");
+      fctx.imageSmoothingEnabled = false;
+      fctx.fillStyle = COLORS.BG;
+      fctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+      // Subtle alternating pixel floor tiles
+      const tile = 32;
+      for (let y = WALL_THICKNESS; y < CANVAS_HEIGHT - WALL_THICKNESS; y += tile) {
+        for (let x = WALL_THICKNESS; x < CANVAS_WIDTH - WALL_THICKNESS; x += tile) {
+          const checker = ((x / tile + y / tile) | 0) % 2 === 0;
+          fctx.fillStyle = checker ? "#091122" : "#070e1d";
+          fctx.fillRect(x, y, tile, tile);
+          // Corner pixel rivets
+          fctx.fillStyle = "rgba(148, 163, 184, 0.12)";
+          fctx.fillRect(x + 2, y + 2, 2, 2);
+          fctx.fillRect(x + tile - 4, y + tile - 4, 2, 2);
+        }
+      }
+
+      // Grid overlay
+      fctx.strokeStyle = COLORS.GRID_LINE;
+      fctx.lineWidth = 1;
+      for (let x = 0; x <= CANVAS_WIDTH; x += tile) {
+        fctx.beginPath();
+        fctx.moveTo(x + 0.5, 0);
+        fctx.lineTo(x + 0.5, CANVAS_HEIGHT);
+        fctx.stroke();
+      }
+      for (let y = 0; y <= CANVAS_HEIGHT; y += tile) {
+        fctx.beginPath();
+        fctx.moveTo(0, y + 0.5);
+        fctx.lineTo(CANVAS_WIDTH, y + 0.5);
+        fctx.stroke();
+      }
+
+      // Outer containment wall frame
+      fctx.fillStyle = "#0e172c";
+      fctx.fillRect(0, 0, CANVAS_WIDTH, WALL_THICKNESS);
+      fctx.fillRect(0, CANVAS_HEIGHT - WALL_THICKNESS, CANVAS_WIDTH, WALL_THICKNESS);
+      fctx.fillRect(0, 0, WALL_THICKNESS, CANVAS_HEIGHT);
+      fctx.fillRect(CANVAS_WIDTH - WALL_THICKNESS, 0, WALL_THICKNESS, CANVAS_HEIGHT);
     }
 
     startCampaign() {
@@ -438,25 +487,29 @@
         ctx.translate(Math.round(sx), Math.round(sy));
       }
 
-      ctx.fillStyle = COLORS.BG;
-      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      ctx.drawImage(this.floorCanvas, 0, 0);
 
-      ctx.strokeStyle = COLORS.GRID_LINE;
-      ctx.lineWidth = 1;
-      for (let x = 0; x <= CANVAS_WIDTH; x += 32) {
-        ctx.beginPath();
-        ctx.moveTo(x + 0.5, 0);
-        ctx.lineTo(x + 0.5, CANVAS_HEIGHT);
-        ctx.stroke();
-      }
-      for (let y = 0; y <= CANVAS_HEIGHT; y += 32) {
-        ctx.beginPath();
-        ctx.moveTo(0, y + 0.5);
-        ctx.lineTo(CANVAS_WIDTH, y + 0.5);
-        ctx.stroke();
+      if (!this.levelData) {
+        ctx.restore();
+        return;
       }
 
-      if (!this.levelData) return;
+      // Power conduits linking switches to doors and G0167 Core
+      if (this.levelData.conduits) {
+        const switchesDone = this.levelData.switches.filter((s) => s.activated).length;
+        const allSwitches = switchesDone === this.levelData.switches.length;
+        for (let i = 0; i < this.levelData.conduits.length; i++) {
+          const pts = this.levelData.conduits[i];
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let p = 1; p < pts.length; p++) {
+            ctx.lineTo(pts[p].x, pts[p].y);
+          }
+          ctx.strokeStyle = allSwitches ? "rgba(52, 211, 153, 0.35)" : "rgba(0, 240, 255, 0.16)";
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        }
+      }
 
       // Outer containment border
       ctx.strokeStyle = COLORS.WALL_BORDER;
@@ -468,12 +521,14 @@
         CANVAS_HEIGHT - WALL_THICKNESS * 2
       );
 
-      // Walls
+      // Walls with futuristic inner bevel & neon edge
       for (let i = 0; i < this.levelData.walls.length; i++) {
         const w = this.levelData.walls[i];
         ctx.fillStyle = COLORS.WALL_FILL;
         ctx.fillRect(w.x, w.y, w.w, w.h);
-        ctx.strokeStyle = "rgba(0, 240, 255, 0.55)";
+        ctx.fillStyle = "rgba(0, 240, 255, 0.08)";
+        ctx.fillRect(w.x + 3, w.y + 3, Math.max(0, w.w - 6), Math.max(0, w.h - 6));
+        ctx.strokeStyle = "rgba(0, 240, 255, 0.6)";
         ctx.lineWidth = 1.5;
         ctx.strokeRect(w.x, w.y, w.w, w.h);
       }
