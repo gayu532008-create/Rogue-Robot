@@ -254,8 +254,151 @@ window.RR.Enemies = (() => {
     }
   }
 
+  class HunterBot {
+    constructor(waypoints, options = {}) {
+      this.type = "hunter";
+      this.waypoints = waypoints;
+      this.wpIndex = 0;
+      this.x = waypoints[0].x;
+      this.y = waypoints[0].y;
+      this.width = 28;
+      this.height = 28;
+      this.angle = 0;
+
+      this.patrolSpeed = options.patrolSpeed ?? 96;
+      this.chaseSpeed = options.chaseSpeed ?? 155;
+      this.detectRange = options.detectRange ?? 275;
+      this.hp = options.hp ?? 75;
+      this.maxHp = this.hp;
+      this.contactDamage = options.contactDamage ?? 24;
+      this.fireCooldown = 0.8;
+      this.fireInterval = options.fireInterval ?? 1.55;
+      this.scoreValue = 200;
+
+      this.alerted = false;
+      this.lastSeen = null;
+      this.alertTimer = 0;
+      this.animTimer = 0;
+      this.hitFlash = 0;
+      this.alive = true;
+    }
+
+    takeDamage(amount) {
+      this.hp -= amount;
+      this.hitFlash = 0.12;
+      this.alerted = true;
+      this.alertTimer = 4.0;
+      if (this.hp <= 0) {
+        this.alive = false;
+        return true;
+      }
+      return false;
+    }
+
+    update(dt, player, obstacles, projectiles, sound) {
+      if (!this.alive) return;
+      if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt);
+      this.animTimer += dt * 9;
+
+      const d = dist(this.x, this.y, player.x, player.y);
+      const seesPlayer = d <= this.detectRange && hasLineOfSight(this.x, this.y, player.x, player.y, obstacles);
+
+      if (seesPlayer) {
+        if (!this.alerted && sound) sound.enemyAlert();
+        this.alerted = true;
+        this.alertTimer = 3.5;
+        this.lastSeen = { x: player.x, y: player.y };
+
+        this.fireCooldown -= dt;
+        if (this.fireCooldown <= 0 && d < 245) {
+          this.fireCooldown = this.fireInterval;
+          const aim = Math.atan2(player.y - this.y, player.x - this.x);
+          projectiles.spawn(this.x + Math.cos(aim) * 16, this.y + Math.sin(aim) * 16, aim, 320, {
+            owner: "enemy",
+            damage: 15,
+            color: COLORS.PURPLE,
+            size: 8,
+          });
+          if (sound) sound.turretFire();
+        }
+      } else if (this.alertTimer > 0) {
+        this.alertTimer = Math.max(0, this.alertTimer - dt);
+        if (this.alertTimer === 0) {
+          this.alerted = false;
+          this.lastSeen = null;
+        }
+      }
+
+      let tx;
+      let ty;
+      let speed;
+
+      if (this.alerted && this.lastSeen) {
+        tx = seesPlayer ? player.x : this.lastSeen.x;
+        ty = seesPlayer ? player.y : this.lastSeen.y;
+        speed = this.chaseSpeed;
+      } else {
+        const wp = this.waypoints[this.wpIndex];
+        tx = wp.x;
+        ty = wp.y;
+        speed = this.patrolSpeed;
+        if (dist(this.x, this.y, wp.x, wp.y) < 10) {
+          this.wpIndex = (this.wpIndex + 1) % this.waypoints.length;
+        }
+      }
+
+      const dx = tx - this.x;
+      const dy = ty - this.y;
+      const len = Math.hypot(dx, dy);
+      if (len > 4) {
+        this.angle = lerpAngle(this.angle, Math.atan2(dy, dx), 10 * dt);
+        this.x += (dx / len) * speed * dt;
+        for (let i = 0; i < obstacles.length; i++) resolveSpriteRect(this, obstacles[i]);
+        this.y += (dy / len) * speed * dt;
+        for (let i = 0; i < obstacles.length; i++) resolveSpriteRect(this, obstacles[i]);
+      }
+    }
+
+    render(ctx, atlas) {
+      if (!this.alive) return;
+
+      ctx.save();
+      ctx.translate(this.x, this.y);
+
+      const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 24);
+      aura.addColorStop(0, this.alerted ? "rgba(255,42,95,0.35)" : "rgba(180,76,255,0.22)");
+      aura.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, 24, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.rotate(this.angle);
+      if (this.hitFlash > 0) ctx.filter = "brightness(2.2)";
+      const sprite = atlas.hunter[Math.floor(this.animTimer) % 2];
+      ctx.drawImage(sprite, -sprite.width * 0.5, -sprite.height * 0.5);
+      ctx.restore();
+
+      if (this.alerted) {
+        ctx.fillStyle = COLORS.PURPLE;
+        ctx.font = "bold 12px Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("ALERT", this.x, this.y - 20);
+      }
+
+      if (this.hp < this.maxHp) {
+        const bw = 28;
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(this.x - bw * 0.5, this.y + 19, bw, 4);
+        ctx.fillStyle = COLORS.PURPLE;
+        ctx.fillRect(this.x - bw * 0.5, this.y + 19, bw * (this.hp / this.maxHp), 4);
+      }
+    }
+  }
+
   return {
     PatrolBot,
+    HunterBot,
     AutomatedTurret,
     checkProjectileHits(projectiles, enemies, player, onEnemyKilled, onPlayerHit) {
       for (let i = projectiles.list.length - 1; i >= 0; i--) {
