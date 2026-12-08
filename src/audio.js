@@ -88,6 +88,11 @@ window.RR.Audio = (() => {
       setTimeout(() => this.playTone(784, 1046, 0.26, "sine", 0.12), 140);
     }
 
+    coreShieldDown() {
+      this.playTone(440, 660, 0.14, "sine", 0.09);
+      setTimeout(() => this.playTone(660, 880, 0.18, "triangle", 0.09), 110);
+    }
+
     gameOver() {
       this.playTone(250, 75, 0.45, "sawtooth", 0.13);
     }

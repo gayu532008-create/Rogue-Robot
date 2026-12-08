@@ -40,6 +40,7 @@
       this.shakeIntensity = 0;
       this.hitstopTimer = 0;
       this.capNoticeTimer = 0;
+      this.lastWarningSec = -1;
 
       this.currentLevelNum = 1;
       this.score = 0;
@@ -177,6 +178,7 @@
       this.particles.length = 0;
       this.floatingTexts.length = 0;
       this.shakeTimer = 0;
+      this.lastWarningSec = -1;
       this.timeLeft = this.levelData.timeLimit;
       this.hud.update(this.player, this.levelData, this.timeLeft, this.score);
       this.stateManager.setState(STATES.PLAYING);
@@ -454,7 +456,20 @@
         }
       }
 
+      const wasShielded = this.levelData.core.shielded;
       this.levelData.core.update(dt, this.levelData.switches);
+      if (wasShielded && !this.levelData.core.shielded) {
+        this.sound.coreShieldDown();
+        this.spawnFloatingText(this.levelData.core.x, this.levelData.core.y - 34, "CORE EXPOSED!", COLORS.CYAN);
+      }
+
+      if (this.timeLeft > 0 && this.timeLeft <= 10) {
+        const sec = Math.ceil(this.timeLeft);
+        if (sec !== this.lastWarningSec) {
+          this.lastWarningSec = sec;
+          this.sound.warningBeep();
+        }
+      }
 
       if (this.justPressed.has("KeyE")) {
         this.handleInteract();
