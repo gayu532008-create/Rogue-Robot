@@ -45,6 +45,7 @@
       this.score = 0;
       this.levelStartScore = 0;
       this.kills = 0;
+      this.switchesTripped = 0;
       this.timeSurvived = 0;
       this.timeLeft = 90;
       this.levelData = null;
@@ -124,6 +125,7 @@
       this.sound.init();
       this.score = 0;
       this.kills = 0;
+      this.switchesTripped = 0;
       this.timeSurvived = 0;
       this.loadLevel(1, false);
     }
@@ -466,7 +468,10 @@
         if (!sw.activated && sw.isPlayerInRange(this.player)) {
           if (sw.activate()) {
             this.sound.switchActivate();
+            this.switchesTripped += 1;
             this.score += 150;
+            this.spawnParticles(sw.x, sw.y, COLORS.GREEN, 14, 120);
+            this.spawnFloatingText(sw.x, sw.y - 18, "SWITCH ON +150", COLORS.GREEN);
           }
           return;
         }
@@ -474,6 +479,7 @@
 
       if (this.levelData.core.tryDisable(this.player)) {
         this.sound.coreDisabled();
+        this.spawnParticles(this.levelData.core.x, this.levelData.core.y, COLORS.CYAN, 26, 180);
         const timeBonus = Math.round(this.timeLeft * 10);
         this.score += 400 + timeBonus;
         this.hud.update(this.player, this.levelData, this.timeLeft, this.score);
@@ -481,6 +487,7 @@
         const stats = {
           score: this.score,
           kills: this.kills,
+          switches: this.switchesTripped,
           timeSurvived: this.timeSurvived,
         };
 
@@ -499,6 +506,7 @@
         stats: {
           score: this.score,
           kills: this.kills,
+          switches: this.switchesTripped,
           timeSurvived: this.timeSurvived,
         },
       });

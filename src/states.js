@@ -86,6 +86,7 @@ window.RR.StateManager = (() => {
       const items = [
         { label: "SCORE", value: String(Math.floor(stats.score ?? 0)).padStart(4, "0") },
         { label: "DEFENSES DESTROYED", value: String(stats.kills ?? 0) },
+        { label: "SWITCHES TRIPPED", value: String(stats.switches ?? 0) },
         { label: "TIME SURVIVED", value: `${Math.round(stats.timeSurvived ?? 0)}s` },
       ];
       container.innerHTML = items
