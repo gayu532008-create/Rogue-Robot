@@ -4,7 +4,7 @@ window.RR.Interactables = (() => {
   "use strict";
 
   const { COLORS, PLAYER } = window.RR.CONSTANTS;
-  const { dist, pointToSegmentDist } = window.RR.Collision;
+  const { dist, pointToSegmentDist, spritesOverlap } = window.RR.Collision;
 
   class SwitchNode {
     constructor(id, x, y, options = {}) {
@@ -318,10 +318,78 @@ window.RR.Interactables = (() => {
     }
   }
 
+  class Pickup {
+    constructor(type, x, y, amount, options = {}) {
+      this.type = type; // "health" | "energy" | "ammo"
+      this.x = x;
+      this.y = y;
+      this.width = 20;
+      this.height = 20;
+      this.amount = amount;
+      this.respawnDelay = options.respawnDelay ?? 0;
+      this.respawnTimer = 0;
+      this.active = true;
+      this.bobPhase = Math.random() * Math.PI * 2;
+    }
+
+    update(dt) {
+      this.bobPhase += dt * 4;
+      if (!this.active && this.respawnDelay > 0) {
+        this.respawnTimer -= dt;
+        if (this.respawnTimer <= 0) {
+          this.active = true;
+        }
+      }
+    }
+
+    tryCollect(player) {
+      if (!this.active) return { collected: false, reason: null };
+      if (!spritesOverlap(this, player)) return { collected: false, reason: null };
+
+      const gained = player.addResource(this.type, this.amount);
+      if (gained <= 0) {
+        return { collected: false, reason: "CAP" };
+      }
+
+      this.active = false;
+      this.respawnTimer = this.respawnDelay;
+      return { collected: true, gained, type: this.type };
+    }
+
+    render(ctx, atlas) {
+      if (!this.active) return;
+
+      const bobY = Math.sin(this.bobPhase) * 2.5;
+      const sprite =
+        this.type === "health"
+          ? atlas.pickupHealth
+          : this.type === "energy"
+          ? atlas.pickupEnergy
+          : atlas.pickupAmmo;
+
+      const glowColor =
+        this.type === "health"
+          ? "rgba(52, 211, 153, 0.28)"
+          : this.type === "energy"
+          ? "rgba(0, 240, 255, 0.28)"
+          : "rgba(251, 191, 36, 0.28)";
+
+      ctx.save();
+      ctx.translate(Math.round(this.x), Math.round(this.y + bobY));
+      ctx.fillStyle = glowColor;
+      ctx.beginPath();
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.drawImage(sprite, -sprite.width * 0.5, -sprite.height * 0.5);
+      ctx.restore();
+    }
+  }
+
   return {
     SwitchNode,
     SecurityDoor,
     LaserBarrier,
     ControlCore,
+    Pickup,
   };
 })();
