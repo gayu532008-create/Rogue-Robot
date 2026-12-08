@@ -8,6 +8,7 @@
   const Player = window.RR.Player;
   const { ProjectileManager } = window.RR.Projectiles;
   const { PatrolBot, AutomatedTurret, checkProjectileHits } = window.RR.Enemies;
+  const { SwitchNode } = window.RR.Interactables;
   const { spritesOverlap } = window.RR.Collision;
 
   class RogueRobotGame {
@@ -21,9 +22,11 @@
       this.state = STATES.PLAYING;
       this.elapsedTime = 0;
       this.keys = new Set();
+      this.justPressed = new Set();
 
       this.player = new Player(120, CANVAS_HEIGHT * 0.5);
       this.projectiles = new ProjectileManager();
+      this.switches = [new SwitchNode("SW-A", 280, 160, { label: "SW-A" })];
       this.enemies = [
         new PatrolBot([
           { x: 480, y: 180 },
@@ -43,6 +46,9 @@
         this.sound.init();
         if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
           e.preventDefault();
+        }
+        if (!this.keys.has(e.code)) {
+          this.justPressed.add(e.code);
         }
         this.keys.add(e.code);
       });
@@ -97,6 +103,12 @@
             }
           }
         }
+        for (let i = 0; i < this.switches.length; i++) {
+          this.switches[i].update(dt);
+        }
+        if (this.justPressed.has("KeyE")) {
+          this.handleInteract();
+        }
         checkProjectileHits(
           this.projectiles,
           this.enemies,
@@ -104,6 +116,19 @@
           () => this.sound.explosion(),
           () => this.sound.hit()
         );
+      }
+      this.justPressed.clear();
+    }
+
+    handleInteract() {
+      for (let i = 0; i < this.switches.length; i++) {
+        const sw = this.switches[i];
+        if (!sw.activated && sw.isPlayerInRange(this.player)) {
+          if (sw.activate()) {
+            this.sound.switchActivate();
+          }
+          return;
+        }
       }
     }
 
@@ -127,6 +152,9 @@
         ctx.stroke();
       }
 
+      for (let i = 0; i < this.switches.length; i++) {
+        this.switches[i].render(ctx, this.atlas, this.player);
+      }
       for (let i = 0; i < this.enemies.length; i++) {
         this.enemies[i].render(ctx, this.atlas);
       }
