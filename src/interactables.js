@@ -233,9 +233,95 @@ window.RR.Interactables = (() => {
     }
   }
 
+  class ControlCore {
+    constructor(x, y, options = {}) {
+      this.x = x;
+      this.y = y;
+      this.width = 40;
+      this.height = 40;
+      this.requiredSwitches = options.requiredSwitches ?? [];
+      this.label = options.label ?? "G0167 CORE";
+      this.shielded = this.requiredSwitches.length > 0;
+      this.disabled = false;
+      this.pulse = 0;
+    }
+
+    isPlayerInRange(player) {
+      return dist(this.x, this.y, player.x, player.y) <= PLAYER.INTERACT_RADIUS + 12;
+    }
+
+    update(dt, switches) {
+      this.pulse += dt * 3.5;
+      if (this.disabled) return;
+
+      if (this.requiredSwitches.length === 0) {
+        this.shielded = false;
+      } else {
+        this.shielded = !this.requiredSwitches.every((reqId) => {
+          const sw = switches.find((s) => s.id === reqId);
+          return sw && sw.activated;
+        });
+      }
+    }
+
+    tryDisable(player) {
+      if (this.disabled || this.shielded) return false;
+      if (!this.isPlayerInRange(player)) return false;
+      this.disabled = true;
+      return true;
+    }
+
+    render(ctx, atlas, player) {
+      ctx.save();
+      ctx.translate(Math.round(this.x), Math.round(this.y));
+
+      const ringR = 30 + Math.sin(this.pulse) * 3;
+      if (!this.disabled) {
+        ctx.beginPath();
+        ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+        ctx.strokeStyle = this.shielded ? "rgba(180, 76, 255, 0.55)" : "rgba(255, 42, 95, 0.7)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      const sprite = this.disabled
+        ? atlas.coreDisabled
+        : this.shielded
+        ? atlas.coreShielded
+        : atlas.coreVulnerable;
+      ctx.drawImage(sprite, -sprite.width * 0.5, -sprite.height * 0.5);
+
+      ctx.font = "bold 10px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = this.disabled
+        ? COLORS.GREEN
+        : this.shielded
+        ? COLORS.PURPLE
+        : COLORS.RED;
+      ctx.fillText(
+        this.disabled ? "CORE OFFLINE" : this.shielded ? "SHIELDED" : this.label,
+        0,
+        32
+      );
+
+      if (!this.disabled && player && this.isPlayerInRange(player)) {
+        const msg = this.shielded ? "TRIP SWITCHES FIRST" : "[E] DISABLE CORE";
+        const boxW = this.shielded ? 128 : 114;
+        ctx.fillStyle = "rgba(6, 11, 23, 0.92)";
+        ctx.fillRect(-boxW * 0.5, -44, boxW, 17);
+        ctx.strokeStyle = this.shielded ? COLORS.PURPLE : COLORS.CYAN;
+        ctx.strokeRect(-boxW * 0.5, -44, boxW, 17);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(msg, 0, -32);
+      }
+      ctx.restore();
+    }
+  }
+
   return {
     SwitchNode,
     SecurityDoor,
     LaserBarrier,
+    ControlCore,
   };
 })();
