@@ -28,6 +28,11 @@
       this.justPressed = new Set();
       this.elapsedTime = 0;
 
+      this.particles = [];
+      this.floatingTexts = [];
+      this.shakeTimer = 0;
+      this.shakeIntensity = 0;
+
       this.currentLevelNum = 1;
       this.score = 0;
       this.levelStartScore = 0;
@@ -106,9 +111,68 @@
         this.levelData.playerConfig
       );
       this.projectiles.clear();
+      this.particles.length = 0;
+      this.floatingTexts.length = 0;
+      this.shakeTimer = 0;
       this.timeLeft = this.levelData.timeLimit;
       this.hud.update(this.player, this.levelData, this.timeLeft, this.score);
       this.stateManager.setState(STATES.PLAYING);
+    }
+
+    spawnParticles(x, y, color, count = 12, speed = 130) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = speed * (0.35 + Math.random() * 0.85);
+        this.particles.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          life: 0.28 + Math.random() * 0.25,
+          maxLife: 0.53,
+          size: 2 + Math.floor(Math.random() * 3),
+          color,
+        });
+      }
+    }
+
+    spawnFloatingText(x, y, text, color = COLORS.CYAN) {
+      this.floatingTexts.push({
+        x,
+        y,
+        text,
+        color,
+        life: 0.9,
+      });
+    }
+
+    triggerShake(intensity = 5, duration = 0.16) {
+      this.shakeIntensity = Math.max(this.shakeIntensity, intensity);
+      this.shakeTimer = Math.max(this.shakeTimer, duration);
+    }
+
+    updateVFX(dt) {
+      if (this.shakeTimer > 0) {
+        this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+        if (this.shakeTimer === 0) this.shakeIntensity = 0;
+      }
+
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const p = this.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vx *= 0.92;
+        p.vy *= 0.92;
+        p.life -= dt;
+        if (p.life <= 0) this.particles.splice(i, 1);
+      }
+
+      for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = this.floatingTexts[i];
+        ft.y -= 26 * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) this.floatingTexts.splice(i, 1);
+      }
     }
 
     getSolidObstacles() {
@@ -189,6 +253,22 @@
 
       const solids = this.getSolidObstacles();
       this.player.update(dt, this.keys, solids);
+      this.updateVFX(dt);
+
+      if (this.player.isMoving && Math.random() < 0.35) {
+        const bx = this.player.x - Math.cos(this.player.angle) * 14;
+        const by = this.player.y - Math.sin(this.player.angle) * 14;
+        this.particles.push({
+          x: bx + (Math.random() - 0.5) * 4,
+          y: by + (Math.random() - 0.5) * 4,
+          vx: -Math.cos(this.player.angle) * 35,
+          vy: -Math.sin(this.player.angle) * 35,
+          life: 0.18,
+          maxLife: 0.18,
+          size: 3,
+          color: COLORS.CYAN,
+        });
+      }
 
       if (this.keys.has("Space")) {
         if (this.player.canShoot()) {
@@ -206,7 +286,9 @@
         }
       }
 
-      this.projectiles.update(dt, solids);
+      this.projectiles.update(dt, solids, (hx, hy, color) => {
+        this.spawnParticles(hx, hy, color, 5, 80);
+      });
 
       for (let i = 0; i < this.levelData.switches.length; i++) {
         this.levelData.switches[i].update(dt);
@@ -221,6 +303,9 @@
         laser.update(dt, this.levelData.switches);
         if (laser.hitsPlayer(this.player) && this.player.takeDamage(laser.damage)) {
           this.sound.hit();
+          this.triggerShake(6, 0.18);
+          this.spawnParticles(this.player.x, this.player.y, COLORS.RED, 12, 140);
+          this.spawnFloatingText(this.player.x, this.player.y - 16, `-${laser.damage} HP`, COLORS.RED);
         }
       }
 
@@ -230,6 +315,9 @@
         if (enemy.alive && spritesOverlap(this.player, enemy)) {
           if (this.player.takeDamage(enemy.contactDamage)) {
             this.sound.hit();
+            this.triggerShake(6, 0.18);
+            this.spawnParticles(this.player.x, this.player.y, COLORS.RED, 12, 140);
+            this.spawnFloatingText(this.player.x, this.player.y - 16, `-${enemy.contactDamage} HP`, COLORS.RED);
           }
         }
       }
@@ -240,10 +328,20 @@
         this.player,
         (killedEnemy) => {
           this.sound.explosion();
+          this.triggerShake(4.5, 0.14);
+          this.spawnParticles(killedEnemy.x, killedEnemy.y, COLORS.AMBER, 18, 170);
+          this.spawnParticles(killedEnemy.x, killedEnemy.y, COLORS.RED, 10, 110);
+          const pts = killedEnemy.scoreValue ?? 100;
           this.kills += 1;
-          this.score += killedEnemy.scoreValue ?? 100;
+          this.score += pts;
+          this.spawnFloatingText(killedEnemy.x, killedEnemy.y - 14, `+${pts}`, COLORS.GREEN);
         },
-        () => this.sound.hit()
+        (dmg) => {
+          this.sound.hit();
+          this.triggerShake(5, 0.15);
+          this.spawnParticles(this.player.x, this.player.y, COLORS.RED, 10, 120);
+          this.spawnFloatingText(this.player.x, this.player.y - 16, `-${dmg} HP`, COLORS.RED);
+        }
       );
 
       for (let i = 0; i < this.levelData.pickups.length; i++) {
@@ -253,6 +351,20 @@
         if (result.collected) {
           this.sound.pickup();
           this.score += 35;
+          const label =
+            result.type === "health"
+              ? `+${result.gained} HP`
+              : result.type === "energy"
+              ? `+${result.gained} EN`
+              : `+${result.gained} AMMO`;
+          const col =
+            result.type === "health"
+              ? COLORS.GREEN
+              : result.type === "energy"
+              ? COLORS.CYAN
+              : COLORS.AMBER;
+          this.spawnParticles(pickup.x, pickup.y, col, 10, 95);
+          this.spawnFloatingText(pickup.x, pickup.y - 12, label, col);
         }
       }
 
@@ -319,6 +431,13 @@
 
     render() {
       const ctx = this.ctx;
+      ctx.save();
+      if (this.shakeTimer > 0) {
+        const sx = (Math.random() - 0.5) * this.shakeIntensity * 2;
+        const sy = (Math.random() - 0.5) * this.shakeIntensity * 2;
+        ctx.translate(Math.round(sx), Math.round(sy));
+      }
+
       ctx.fillStyle = COLORS.BG;
       ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
@@ -383,7 +502,28 @@
       this.projectiles.render(ctx);
       this.player.render(ctx, this.atlas);
 
+      // Particles
+      for (let i = 0; i < this.particles.length; i++) {
+        const p = this.particles[i];
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(Math.round(p.x - p.size * 0.5), Math.round(p.y - p.size * 0.5), p.size, p.size);
+      }
+      ctx.globalAlpha = 1;
+
+      // Floating combat/pickup texts
+      ctx.font = "bold 11px Consolas, monospace";
+      ctx.textAlign = "center";
+      for (let i = 0; i < this.floatingTexts.length; i++) {
+        const ft = this.floatingTexts[i];
+        ctx.globalAlpha = Math.min(1, ft.life * 1.4);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, Math.round(ft.x), Math.round(ft.y));
+      }
+      ctx.globalAlpha = 1;
+
       this.hud.renderCanvasHints(ctx, this.levelData);
+      ctx.restore();
     }
   }
 
