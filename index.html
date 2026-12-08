@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rogue Robot: Survival</title>
+  <link rel="stylesheet" href="style.css" />
+  <script defer src="src/constants.js"></script>
+  <script defer src="src/game.js"></script>
+</head>
+<body>
+  <div class="game-shell">
+    <!-- Top HUD Bar -->
+    <header class="hud-bar" id="hud-bar" aria-label="Game HUD">
+      <div class="hud-group hud-vitals">
+        <div class="stat-block">
+          <div class="stat-header">
+            <span class="stat-label">HULL</span>
+            <span class="stat-value" id="hud-health-text">100 / 100</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill health-fill" id="hud-health-bar" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <div class="stat-block">
+          <div class="stat-header">
+            <span class="stat-label">ENERGY</span>
+            <span class="stat-value" id="hud-energy-text">100 / 100</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill energy-fill" id="hud-energy-bar" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <div class="stat-block">
+          <div class="stat-header">
+            <span class="stat-label">AMMO</span>
+            <span class="stat-value" id="hud-ammo-text">30 / 30</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill ammo-fill" id="hud-ammo-bar" style="width: 100%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-group hud-mission">
+        <div class="level-badge" id="hud-level">SECTOR 01 // G0167 CORE</div>
+        <div class="objective-line" id="hud-objective">Objective: Initialize Systems</div>
+      </div>
+
+      <div class="hud-group hud-metrics">
+        <div class="metric-box">
+          <span class="metric-label">TIMER</span>
+          <span class="metric-value timer-value" id="hud-timer">01:30</span>
+        </div>
+        <div class="metric-box">
+          <span class="metric-label">SCORE</span>
+          <span class="metric-value score-value" id="hud-score">0000</span>
+        </div>
+        <div class="hud-actions">
+          <button class="icon-btn" id="btn-sound" type="button" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+          <button class="icon-btn" id="btn-pause" type="button" title="Pause (P)" aria-label="Pause Game">⏸</button>
+          <button class="icon-btn" id="btn-hud-restart" type="button" title="Restart (R)" aria-label="Restart Level">↻</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Single-Screen Canvas Stage + Overlay Screens -->
+    <main class="stage-wrapper">
+      <canvas id="game-canvas" width="1000" height="600"></canvas>
+
+      <!-- 1. Main Menu -->
+      <section class="overlay-screen active" id="screen-menu" aria-labelledby="menu-title">
+        <div class="panel menu-panel">
+          <div class="badge-tag">SURVIVAL G0167 CORE // SECURITY LOCKDOWN</div>
+          <h1 class="game-title" id="menu-title">
+            <span class="title-cyan">ROGUE ROBOT:</span>
+            <span class="title-red">SURVIVAL</span>
+          </h1>
+          <p class="subtitle">
+            Break free from the automated containment facility. Evade or destroy security drones and turrets,
+            trip environmental switches, manage scarce resources, and disable the G0167 Central Control System.
+          </p>
+
+          <div class="controls-grid">
+            <div class="control-card">
+              <div class="key-row"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>Arrows</kbd></div>
+              <span>Move</span>
+            </div>
+            <div class="control-card">
+              <div class="key-row"><kbd>SPACE</kbd></div>
+              <span>Shoot</span>
+            </div>
+            <div class="control-card">
+              <div class="key-row"><kbd>E</kbd></div>
+              <span>Interact</span>
+            </div>
+            <div class="control-card">
+              <div class="key-row"><kbd>P</kbd> / <kbd>R</kbd></div>
+              <span>Pause / Restart</span>
+            </div>
+          </div>
+
+          <div class="level-preview-row">
+            <div class="preview-card">
+              <span class="preview-tag cyan">LEVEL 01</span>
+              <strong>Guided Starter Sector</strong>
+              <p>Learn movement, enemy detection, turrets, projectiles, and disabling the Control Core.</p>
+            </div>
+            <div class="preview-card">
+              <span class="preview-tag purple">LEVEL 02</span>
+              <strong>Core Vault Lockdown</strong>
+              <p>Environmental switches, locked doors, limited ammo, and strict resource caps.</p>
+            </div>
+          </div>
+
+          <div class="button-row">
+            <button class="btn btn-primary" id="btn-start" type="button">START MISSION</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Level 1 Completed -->
+      <section class="overlay-screen" id="screen-level1-complete" aria-labelledby="l1-title">
+        <div class="panel">
+          <div class="badge-tag cyan">SECTOR 01 OVERRIDE COMPLETE</div>
+          <h2 class="screen-title cyan" id="l1-title">LEVEL 1 COMPLETED</h2>
+          <p class="subtitle">Outer security node disabled. Proceeding to Sector 02 Core Vault.</p>
+          <div class="stats-summary" id="l1-stats"></div>
+          <div class="button-row">
+            <button class="btn btn-primary" id="btn-next-level" type="button">CONTINUE TO LEVEL 2</button>
+            <button class="btn btn-secondary" id="btn-replay-l1" type="button">REPLAY LEVEL 1</button>
+            <button class="btn btn-ghost" id="btn-l1-menu" type="button">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Pause Menu -->
+      <section class="overlay-screen" id="screen-pause" aria-labelledby="pause-title">
+        <div class="panel compact-panel">
+          <div class="badge-tag purple">SIMULATION SUSPENDED</div>
+          <h2 class="screen-title purple" id="pause-title">GAME PAUSED</h2>
+          <p class="subtitle" id="pause-level-info">Current Sector: Level 1</p>
+          <div class="button-row vertical">
+            <button class="btn btn-primary" id="btn-resume" type="button">RESUME</button>
+            <button class="btn btn-secondary" id="btn-restart-pause" type="button">RESTART LEVEL</button>
+            <button class="btn btn-ghost" id="btn-pause-menu" type="button">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Win Screen -->
+      <section class="overlay-screen" id="screen-win" aria-labelledby="win-title">
+        <div class="panel">
+          <div class="badge-tag cyan">G0167 CONTROL SYSTEM DISABLED</div>
+          <h2 class="screen-title cyan" id="win-title">MISSION COMPLETED</h2>
+          <p class="subtitle">All facility defenses collapsed. The Rogue Robot escaped containment!</p>
+          <div class="stats-summary" id="win-stats"></div>
+          <div class="button-row">
+            <button class="btn btn-primary" id="btn-play-again" type="button">PLAY AGAIN</button>
+            <button class="btn btn-ghost" id="btn-win-menu" type="button">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Game Over Screen -->
+      <section class="overlay-screen" id="screen-gameover" aria-labelledby="gameover-title">
+        <div class="panel">
+          <div class="badge-tag red">CONTAINMENT LOCKDOWN TRIGGERED</div>
+          <h2 class="screen-title red" id="gameover-title">GAME OVER</h2>
+          <p class="subtitle" id="gameover-reason">Hull integrity dropped to zero.</p>
+          <div class="stats-summary" id="gameover-stats"></div>
+          <div class="button-row">
+            <button class="btn btn-danger" id="btn-retry" type="button">RETRY LEVEL</button>
+            <button class="btn btn-secondary" id="btn-retry-l1" type="button">RESTART CAMPAIGN</button>
+            <button class="btn btn-ghost" id="btn-gameover-menu" type="button">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
