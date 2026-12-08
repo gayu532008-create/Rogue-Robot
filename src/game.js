@@ -39,6 +39,7 @@
       this.shakeTimer = 0;
       this.shakeIntensity = 0;
       this.hitstopTimer = 0;
+      this.capNoticeTimer = 0;
 
       this.currentLevelNum = 1;
       this.score = 0;
@@ -297,6 +298,9 @@
         return;
       }
 
+      if (this.capNoticeTimer > 0) {
+        this.capNoticeTimer = Math.max(0, this.capNoticeTimer - dt);
+      }
       this.timeSurvived += dt;
       this.timeLeft = Math.max(0, this.timeLeft - dt);
 
@@ -341,6 +345,7 @@
           });
         } else if (this.justPressed.has("Space") && this.player.ammo <= 0) {
           this.sound.emptyClip();
+          this.spawnFloatingText(this.player.x, this.player.y - 18, "NO AMMO!", COLORS.AMBER);
         }
       }
 
@@ -432,6 +437,9 @@
               : COLORS.AMBER;
           this.spawnParticles(pickup.x, pickup.y, col, 10, 95);
           this.spawnFloatingText(pickup.x, pickup.y - 12, label, col);
+        } else if (result.reason === "CAP" && this.capNoticeTimer <= 0) {
+          this.capNoticeTimer = 0.9;
+          this.spawnFloatingText(pickup.x, pickup.y - 12, "CAP FULL", COLORS.PURPLE);
         }
       }
 

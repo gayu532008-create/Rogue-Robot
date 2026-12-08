@@ -45,8 +45,11 @@ window.RR.Player = (() => {
       const moving = ix !== 0 || iy !== 0;
       this.isMoving = moving;
 
-      // Energy-assisted overdrive when energy > 0 and Shift is held (optional subtle boost) or normal speed
-      const maxSpeed = PLAYER.SPEED;
+      const sprinting = (keys.has("ShiftLeft") || keys.has("ShiftRight")) && this.energy > 5 && moving;
+      const maxSpeed = sprinting ? PLAYER.SPEED * 1.28 : PLAYER.SPEED;
+      if (sprinting) {
+        this.energy = Math.max(0, this.energy - 14 * dt);
+      }
 
       if (moving) {
         const len = Math.hypot(ix, iy);
