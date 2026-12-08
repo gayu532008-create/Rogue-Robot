@@ -5,6 +5,7 @@
   const STATES = window.RR.STATES;
   const Sprites = window.RR.Sprites;
   const Player = window.RR.Player;
+  const { ProjectileManager } = window.RR.Projectiles;
 
   class RogueRobotGame {
     constructor() {
@@ -18,6 +19,7 @@
       this.keys = new Set();
 
       this.player = new Player(120, CANVAS_HEIGHT * 0.5);
+      this.projectiles = new ProjectileManager();
       this.walls = [];
 
       this.bindInput();
@@ -53,6 +55,17 @@
       this.elapsedTime += dt;
       if (this.state === STATES.PLAYING) {
         this.player.update(dt, this.keys, this.walls);
+        if (this.keys.has("Space") && this.player.canShoot()) {
+          this.player.consumeShot();
+          const muzzleX = this.player.x + Math.cos(this.player.angle) * 18;
+          const muzzleY = this.player.y + Math.sin(this.player.angle) * 18;
+          this.projectiles.spawn(muzzleX, muzzleY, this.player.angle, 480, {
+            owner: "player",
+            damage: 25,
+            color: COLORS.CYAN,
+          });
+        }
+        this.projectiles.update(dt, this.walls);
       }
     }
 
@@ -76,6 +89,7 @@
         ctx.stroke();
       }
 
+      this.projectiles.render(ctx);
       this.player.render(ctx, this.atlas);
     }
   }
