@@ -14,6 +14,7 @@ window.RR.HUD = (() => {
         ammoBar: document.getElementById("hud-ammo-bar"),
         level: document.getElementById("hud-level"),
         objective: document.getElementById("hud-objective"),
+        objectiveBar: document.getElementById("hud-objective-bar"),
         timer: document.getElementById("hud-timer"),
         score: document.getElementById("hud-score"),
         btnSound: document.getElementById("btn-sound"),
@@ -40,6 +41,7 @@ window.RR.HUD = (() => {
       const enPct = Math.max(0, (player.energy / player.maxEnergy) * 100);
       this.el.energyText.textContent = `${Math.ceil(player.energy)} / ${player.maxEnergy}`;
       this.el.energyBar.style.width = `${enPct}%`;
+      this.el.energyBar.classList.toggle("low", player.energy <= 20);
 
       const amPct = Math.max(0, (player.ammo / player.maxAmmo) * 100);
       const capTag = player.strictCap ? " CAP" : "";
@@ -51,6 +53,12 @@ window.RR.HUD = (() => {
 
       const totalSw = levelData.switches.length;
       const doneSw = levelData.switches.filter((s) => s.activated).length;
+      const totalSteps = totalSw + 1;
+      const doneSteps = doneSw + (levelData.core.disabled ? 1 : 0);
+      if (this.el.objectiveBar) {
+        this.el.objectiveBar.style.width = `${(doneSteps / totalSteps) * 100}%`;
+      }
+
       if (levelData.core.disabled) {
         this.el.objective.textContent = "G0167 Core Disabled — Sector Clear!";
       } else if (doneSw < totalSw) {
@@ -62,6 +70,21 @@ window.RR.HUD = (() => {
       this.el.timer.textContent = this.formatTime(timeLeft);
       this.el.timer.classList.toggle("urgent", timeLeft <= 15);
       this.el.score.textContent = String(Math.floor(score)).padStart(4, "0");
+    }
+
+    bindActions({ onToggleSound, onPause, onRestart }) {
+      if (this.el.btnSound && onToggleSound) {
+        this.el.btnSound.addEventListener("click", () => {
+          const muted = onToggleSound();
+          this.el.btnSound.textContent = muted ? "🔇" : "🔊";
+        });
+      }
+      if (this.el.btnPause && onPause) {
+        this.el.btnPause.addEventListener("click", onPause);
+      }
+      if (this.el.btnRestart && onRestart) {
+        this.el.btnRestart.addEventListener("click", onRestart);
+      }
     }
 
     renderCanvasHints(ctx, levelData) {
